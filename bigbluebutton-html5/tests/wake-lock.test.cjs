@@ -62,7 +62,7 @@ test('visible page acquires once, reuses lock and exports configuration', async 
   await e.service.request();
   e.document.fire('fullscreenchange'); await tick();
   assert.equal(e.calls(), 1); assert.equal(e.service.isActive(), true);
-  assert.equal(e.document.count(), 4); assert.equal(e.window.count(), 1);
+  assert.equal(e.document.count(), 4); assert.equal(e.window.count(), 2);
 });
 test('hidden page defers; becomes visible and acquires without error', async () => {
   const e = setup({ hidden: true });
@@ -82,7 +82,7 @@ test('OS releases a hidden lock; page restores it without leaking listeners', as
     e.document.visibilityState = 'visible'; e.document.fire('visibilitychange'); await tick();
     assert.equal(e.service.isActive(), true);
   }
-  assert.equal(e.calls(), 11); assert.equal(e.document.count(), 4); assert.equal(e.window.count(), 1);
+  assert.equal(e.calls(), 11); assert.equal(e.document.count(), 4); assert.equal(e.window.count(), 2);
 });
 test('a rejected request stays retryable, gesture retry is throttled', async () => {
   const e = setup();
@@ -149,4 +149,13 @@ test('release refusal is handled without an unhandled rejection', async () => {
   sentinel.release = () => Promise.reject(new Error('Already invalidated'));
   e.respond(() => Promise.resolve(sentinel)); await e.service.request(); await e.service.release();
   assert.equal(e.service.isActive(), false); assert.equal(e.warnings.length, 1);
+});
+test('returning focus retries a refused lock and never reacquires after disable', async () => {
+  const e = setup();
+  e.respond(() => Promise.reject(new DOMException('Power saving', 'NotAllowedError')));
+  await e.service.request();
+  e.respond(() => Promise.resolve(new Sentinel())); e.advance(); e.window.fire('focus'); await tick();
+  assert.equal(e.service.isActive(), true); assert.equal(e.calls(), 2);
+  await e.service.release(); e.advance(); e.window.fire('focus'); await tick();
+  assert.equal(e.calls(), 2); assert.equal(e.window.count(), 0);
 });

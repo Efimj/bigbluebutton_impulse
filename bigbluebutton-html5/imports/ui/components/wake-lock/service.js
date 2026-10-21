@@ -104,6 +104,7 @@ export class WakeLock {
       document.addEventListener('visibilitychange', this.handleVisibilityChanged);
       document.addEventListener('fullscreenchange', this.handleVisibilityChanged);
       window.addEventListener('pageshow', this.handleVisibilityChanged);
+      window.addEventListener('focus', this.handleInteraction);
       document.addEventListener('pointerup', this.handleInteraction);
       document.addEventListener('keydown', this.handleInteraction);
     }
@@ -117,6 +118,7 @@ export class WakeLock {
     document.removeEventListener('visibilitychange', this.handleVisibilityChanged);
     document.removeEventListener('fullscreenchange', this.handleVisibilityChanged);
     window.removeEventListener('pageshow', this.handleVisibilityChanged);
+    window.removeEventListener('focus', this.handleInteraction);
     document.removeEventListener('pointerup', this.handleInteraction);
     document.removeEventListener('keydown', this.handleInteraction);
     const sentinel = this.sentinel;

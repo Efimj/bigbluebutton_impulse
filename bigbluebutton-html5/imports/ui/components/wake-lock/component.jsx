@@ -39,7 +39,7 @@ class WakeLock extends Component {
     if (wakeLockSettings !== prevProps.wakeLockSettings) {
       this.requestGeneration += 1;
       if (wakeLockSettings) {
-        this.requestWakeLock();
+        this.requestWakeLock(true);
       } else {
         release();
       }
@@ -55,9 +55,9 @@ class WakeLock extends Component {
   getToast(id, message) {
     return (
       <div id={id}>
-        <Styled.Title>
+        <Styled.Message>
           { message }
-        </Styled.Title>
+        </Styled.Message>
       </div>
     );
   }
@@ -67,24 +67,28 @@ class WakeLock extends Component {
 
     const feedbackToastProps = {
       closeOnClick: true,
-      autoClose: true,
-      closeButton: false,
+      autoClose: 6000,
+      closeButton: true,
+      disablePointer: false,
     };
 
     const message = intl.formatMessage(intlMessages.wakeLockDisclaimer, {
       error: intl.formatMessage(intlMessages[result.locale]),
     });
     const feedbackToast = this.getToast('wakeLockToast', message);
-    notify(feedbackToast, 'warning', 'lock', feedbackToastProps, null, true);
+    notify(feedbackToast, 'info', 'lock', feedbackToastProps, null, true);
   }
 
-  requestWakeLock() {
+  requestWakeLock(showFeedback = false) {
     const { request } = this.props;
     const generation = this.requestGeneration;
     request().then((result) => {
       const { wakeLockSettings } = this.props;
       // A browser refusal must not permanently disable the user's preference.
-      if (this.mounted && wakeLockSettings && generation === this.requestGeneration
+      // Automatic acquisition is best effort: low-power/unsupported browsers
+      // must not cover the lesson with a warning. Give feedback only when the
+      // participant explicitly enables the setting; recovery stays automatic.
+      if (showFeedback && this.mounted && wakeLockSettings && generation === this.requestGeneration
         && result && result.error) {
         this.feedbackToast(result);
       }

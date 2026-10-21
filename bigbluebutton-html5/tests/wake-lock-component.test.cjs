@@ -20,7 +20,7 @@ function setup() {
     if (name === 'react') return React;
     if (name === 'prop-types') return PropTypes;
     if (name === 'react-intl') return { defineMessages: (v) => v, injectIntl: (v) => v };
-    if (name === './styles') return { Title: 'strong' };
+    if (name === './styles') return { Message: 'p' };
     if (name === '/imports/ui/services/notification') return { notify: (...args) => notices.push(args) };
     // A transient refusal must not call the settings persistence service.
     throw new Error(`Unexpected dependency: ${name}`);
@@ -37,11 +37,25 @@ function setup() {
   return { component, notices, releases: () => releases, requests: () => requests,
     resolve: (v) => resolve(v) };
 }
-test('refusal warns without disabling or persisting the user setting', async () => {
+test('automatic refusal stays silent without disabling or persisting the user setting', async () => {
   const e = setup(); e.component.componentDidMount();
   e.resolve({ error: 'denied', locale: 'wakeLockAcquireFailed' }); await tick();
   assert.equal(e.component.props.wakeLockSettings, true);
-  assert.equal(e.notices.length, 1); assert.equal(e.notices[0][1], 'warning');
+  assert.equal(e.notices.length, 0);
+});
+test('explicit enabling gives compact dismissible feedback with a numeric timeout', async () => {
+  const e = setup(); e.component.props.wakeLockSettings = false; e.component.componentDidMount();
+  const prev = e.component.props; e.component.props = { ...prev, wakeLockSettings: true };
+  e.component.componentDidUpdate(prev);
+  e.resolve({ error: 'denied', locale: 'wakeLockAcquireFailed' }); await tick();
+  assert.equal(e.notices.length, 1); assert.equal(e.notices[0][1], 'info');
+  assert.equal(e.notices[0][3].autoClose, 6000); assert.equal(e.notices[0][3].closeButton, true);
+  assert.equal(e.notices[0][0].props.children.type, 'p');
+});
+test('unsupported automatic acquisition does not obscure the lesson', async () => {
+  const e = setup(); e.component.componentDidMount();
+  e.resolve({ error: 'unsupported', locale: 'wakeLockNotSupported' }); await tick();
+  assert.equal(e.notices.length, 0);
 });
 test('unmount releases lock and suppresses late feedback', async () => {
   const e = setup(); e.component.componentDidMount(); e.component.componentWillUnmount();
