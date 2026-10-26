@@ -509,13 +509,16 @@ class ScreenshareComponent extends React.Component {
       (firstTouch.clientX + secondTouch.clientX) / 2,
       (firstTouch.clientY + secondTouch.clientY) / 2,
     );
-    const zoomRatio = distance / this.pinchGesture.distance;
+    // React may run the state updater after touchend has cleared pinchGesture.
+    // Keep this event's starting transform rather than reading mutable gesture state later.
+    const { distance: initialDistance, center: initialCenter, transform } = this.pinchGesture;
+    const zoomRatio = distance / initialDistance;
 
     this.handleScreenshareZoomUpdate(
-      () => this.pinchGesture.transform.zoom * zoomRatio,
+      () => transform.zoom * zoomRatio,
       center,
-      this.pinchGesture.center,
-      this.pinchGesture.transform,
+      initialCenter,
+      transform,
     );
   }
 

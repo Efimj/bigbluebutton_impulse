@@ -19,6 +19,7 @@ import browserInfo from '/imports/utils/browserInfo';
 import { getSettingsSingletonInstance } from '/imports/ui/services/settings';
 import SvgIcon from '/imports/ui/components/common/icon-svg/component';
 import { useModalRegistration } from '/imports/ui/core/singletons/modalController';
+import { clearAnnotations } from '/imports/ui/components/whiteboard/service';
 
 const intlMessages = defineMessages({
   downloading: {
@@ -404,7 +405,7 @@ const PresentationMenu = (props) => {
     // to make sure the menu is closed when clicking on the options
     const menuItems = [];
 
-    if (!isIphone) {
+    if (window.meetingClientSettings.public.app.allowFullscreen) {
       menuItems.push(
         {
           key: 'list-item-fullscreen',
@@ -412,7 +413,8 @@ const PresentationMenu = (props) => {
           label: formattedLabel(isFullscreen),
           icon: isFullscreen ? 'exit_fullscreen' : 'fullscreen',
           onClick: () => {
-            handleToggleFullscreen(fullscreenRef);
+            // iPhone uses the same viewport expansion as the screenshare button.
+            if (!isIphone) handleToggleFullscreen(fullscreenRef);
             const newElement = (elementId === currentElement) ? '' : elementId;
             const newGroup = (elementGroup === currentGroup) ? '' : elementGroup;
 
@@ -624,15 +626,7 @@ const PresentationMenu = (props) => {
         isOpen={isClearModalOpen}
         onRequestClose={() => setIsClearModalOpen(false)}
         onConfirm={() => {
-          tldrawAPI?.deleteShapes(tldrawAPI?.getCurrentPageShapes().map((shape) => {
-            if (currentUser?.presenter
-              || currentUser.isModerator
-              || (shape?.meta?.createdBy === currentUser?.userId)
-            ) {
-              return shape?.id;
-            }
-            return '';
-          })?.filter((s) => s?.length > 0));
+          clearAnnotations(tldrawAPI, currentUser, intl);
           setIsClearModalOpen(false);
         }}
         priority="0"

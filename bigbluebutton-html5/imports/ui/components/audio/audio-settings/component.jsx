@@ -238,6 +238,8 @@ class AudioSettings extends React.Component {
       produceStreams,
       handleConfirmation,
       liveChangeInputDevice,
+      intl,
+      notify,
     } = this.props;
 
     const confirm = () => {
@@ -273,6 +275,7 @@ class AudioSettings extends React.Component {
             errorName: error?.name,
           },
         }, `Audio settings live change device failed: ${error.name}`);
+        notify(intl.formatMessage(intlMessages.deviceChangeFailed), true);
       }).finally(() => {
         confirm();
       });

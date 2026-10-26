@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect } from 'react';
 import Styled from './styles';
+import FullscreenService from '/imports/ui/components/common/fullscreen-button/service';
 
 const BaseModal = (props) => {
   const {
@@ -32,11 +33,16 @@ const BaseModal = (props) => {
     };
   }, []);
   const priorityValue = priority || 'low';
+  const fullscreenElement = FullscreenService.getFullscreenElement();
+  const modalParent = fullscreenElement || document.querySelector('#modals-container');
 
   return (
     <Styled.BaseModal
       portalClassName={`modal-${priorityValue}`}
-      parentSelector={() => document.querySelector('#modals-container')}
+      // Capture the parent for this render: ReactModal calls both the previous
+      // and current selector to detect when its pre-mounted portal must move.
+      parentSelector={() => modalParent}
+      ariaHideApp={!fullscreenElement}
       isOpen={isOpen}
       onRequestClose={onRequestClose}
       className={className}

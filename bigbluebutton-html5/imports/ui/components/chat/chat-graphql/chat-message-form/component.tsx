@@ -46,6 +46,7 @@ import { indexOf, without } from '/imports/utils/array-utils';
 import { GraphqlDataHookSubscriptionResponse } from '/imports/ui/Types/hook';
 import { throttle } from '/imports/utils/throttle';
 import logger from '/imports/startup/client/logger';
+import { notifyActionError } from '/imports/ui/services/notification/action-errors';
 import { CHAT_EDIT_MESSAGE_MUTATION } from '../chat-message-list/page/chat-message/mutations';
 import ChatTypingIndicatorContainer from '../chat-typing-indicator/component';
 import { btnPrimaryBg } from '/imports/ui/stylesheets/styled-components/palette';
@@ -130,9 +131,6 @@ const messages = defineMessages({
   errorMaxMessageLength: {
     id: 'app.chat.errorMaxMessageLength',
   },
-  errorOnSendMessage: {
-    id: 'app.chat.errorOnSendMessage',
-  },
   errorServerDisconnected: {
     id: 'app.chat.disconnected',
   },
@@ -205,7 +203,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
   const [chatSetTyping] = useMutation(CHAT_SET_TYPING);
 
   const [chatSendMessage, {
-    loading: chatSendMessageLoading, error: chatSendMessageError,
+    loading: chatSendMessageLoading,
   }] = useMutation(CHAT_SEND_MESSAGE);
   const [
     chatEditMessage,
@@ -553,7 +551,10 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
             messageId: editingMessage.current.messageId,
             chatMessageInMarkdownFormat: msg,
           },
-        }).then(() => {
+        }).then((result) => {
+          if (result.errors?.length || result.data?.chatEditMessage !== true) {
+            throw new Error('Message edit was not confirmed');
+          }
           sendCancelEvents();
         }).catch((e) => {
           logger.error({
@@ -563,6 +564,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
               errorMessage: e?.message,
             },
           }, `Editing the message failed: ${e?.message}`);
+          notifyActionError('chatEdit', e);
         });
       } else if (!chatSendMessageLoading) {
         chatSendMessage({
@@ -571,8 +573,13 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
             chatId: chatId === PUBLIC_CHAT_ID ? PUBLIC_GROUP_CHAT_ID : chatId,
             replyToMessageId: repliedMessageId,
           },
-        }).then(() => {
+        }).then((result) => {
+          if (result.errors?.length || result.data?.chatSendMessage !== true) {
+            throw new Error('Message send was not confirmed');
+          }
           sendCancelEvents();
+        }).catch((error) => {
+          notifyActionError('chatSend', error);
         });
       }
       const currentClosedChats = Storage.getItem(CLOSED_CHAT_LIST_KEY) as string[];
@@ -700,13 +707,6 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
         document.removeEventListener('selectionchange', handleSelectionChange);
       };
     }, []);
-
-    useEffect(() => {
-      if (chatSendMessageError && error == null) {
-        logger.debug('Error on sending chat message: ', chatSendMessageError?.message);
-        setError(intl.formatMessage(messages.errorOnSendMessage));
-      }
-    }, [chatSendMessageError]);
 
     useEffect(() => {
       const handleClickOutside = (event: MouseEvent) => {

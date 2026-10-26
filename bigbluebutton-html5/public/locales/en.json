@@ -1492,6 +1492,10 @@
     "app.whiteboard.annotations.pollResult": "Poll Result",
     "app.whiteboard.annotations.noResponses": "No responses",
     "app.whiteboard.annotations.notAllowed": "You are not allowed to make this change",
+    "app.whiteboard.annotations.clearFailed": "Could not clear annotations. Please try again.",
+    "app.whiteboard.annotations.deleteFailed": "Could not confirm annotation deletion. Check your connection and try again.",
+    "app.whiteboard.annotations.saveFailed": "Could not save annotations. Check your connection. We will retry automatically.",
+    "app.whiteboard.annotations.locked": "Some annotations are locked. Unlock them and try clearing again.",
     "app.whiteboard.annotations.numberExceeded": "The number of annotations exceeded the limit ({limit})",
     "app.whiteboard.toolbar.tools": "Tools",
     "app.whiteboard.toolbar.tools.hand": "Pan",
@@ -1863,5 +1867,11 @@
     "app.profileSettings.nextCamera": "Next camera",
     "app.connection-status.contentHidden": "Content hidden",
     "app.pads.frameTitle": "Shared notes",
-    "app.pads.viewingModeTitle": "Shared notes viewing mode"
+    "app.pads.viewingModeTitle": "Shared notes viewing mode",
+    "app.actionError.fullscreen": "Could not switch browser fullscreen mode. Try again.",
+    "app.actionError.screenshareView": "Could not open the shared screen. Check your connection and rejoin the meeting if needed.",
+    "app.actionError.screenshareAudio": "Could not change the shared screen audio output. Check your audio settings.",
+    "app.actionError.notesLoad": "Could not open shared notes. Check your connection and reopen the notes.",
+    "app.actionError.notesPin": "Could not change the shared notes display. Try again.",
+    "app.actionError.chatEdit": "Could not edit the message. Check your connection and try again."
 }

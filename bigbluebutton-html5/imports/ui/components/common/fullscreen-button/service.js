@@ -1,3 +1,5 @@
+import { notifyActionError } from '/imports/ui/services/notification/action-errors';
+
 function getFullscreenElement() {
   if (document.fullscreenElement) return document.fullscreenElement;
   if (document.webkitFullscreenElement) return document.webkitFullscreenElement;
@@ -15,37 +17,48 @@ const isFullScreen = (element) => {
 
 function cancelFullScreen() {
   if (document.exitFullscreen) {
-    document.exitFullscreen();
-  } else if (document.mozCancelFullScreen) {
-    document.mozCancelFullScreen();
-  } else if (document.webkitExitFullscreen) {
-    document.webkitExitFullscreen();
+    return document.exitFullscreen();
   }
+  if (document.mozCancelFullScreen) {
+    return document.mozCancelFullScreen();
+  }
+  if (document.webkitExitFullscreen) {
+    return document.webkitExitFullscreen();
+  }
+  throw new Error('Fullscreen exit is not supported');
 }
 
 function fullscreenRequest(element) {
+  let request;
   if (element.requestFullscreen) {
-    element.requestFullscreen();
+    request = element.requestFullscreen();
   } else if (element.mozRequestFullScreen) {
-    element.mozRequestFullScreen();
+    request = element.mozRequestFullScreen();
   } else if (element.webkitRequestFullscreen) {
-    element.webkitRequestFullscreen();
+    request = element.webkitRequestFullscreen();
   } else if (element.msRequestFullscreen) {
-    element.msRequestFullscreen();
+    request = element.msRequestFullscreen();
   } else {
-    return;
+    throw new Error('Fullscreen is not supported');
   }
-  document.activeElement.blur();
+  document.activeElement?.blur();
   element.focus();
+  return request;
 }
 
-const toggleFullScreen = (ref = null) => {
+const toggleFullScreen = async (ref = null) => {
   const element = ref || document.documentElement;
-
-  if (isFullScreen(element)) {
-    cancelFullScreen();
-  } else {
-    fullscreenRequest(element);
+  try {
+    // Request synchronously during the click, preserving browser user activation.
+    if (isFullScreen(element)) {
+      await cancelFullScreen();
+    } else {
+      await fullscreenRequest(element);
+    }
+    return true;
+  } catch (error) {
+    notifyActionError('fullscreen', error);
+    return false;
   }
 };
 

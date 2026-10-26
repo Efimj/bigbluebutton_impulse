@@ -18,6 +18,8 @@ import {
 import {
   initDefaultPages,
   persistShape,
+  discardPendingAnnotations,
+  notifyWhiteboardError,
   notifyNotAllowedChange,
   notifyShapeNumberExceeded,
   toggleToolsAnimations,
@@ -56,6 +58,7 @@ const VISIBILITY_REFETCH_DELAY_MS = 500;
 
 const WhiteboardContainer = (props) => {
   const {
+    intl,
     zoomChanger,
     fitToWidth,
     initialPageAnnotations,
@@ -80,6 +83,7 @@ const WhiteboardContainer = (props) => {
   const flushScheduledRef = useRef(false);
 
   const currentPresentationPageRef = useRef();
+  const saveErrorShownRef = useRef(false);
 
   // Aggregates the queues and updates state at once.
   const flushUpdates = useCallback(() => {
@@ -187,13 +191,36 @@ const WhiteboardContainer = (props) => {
     setPresentationPage(slideId);
   };
 
-  const removeShapes = (shapeIds) => {
-    presentationDeleteAnnotations({
-      variables: {
-        pageId: curPageIdRef.current,
-        annotationsIds: shapeIds,
-      },
-    });
+  const removeShapes = async (shapeIds, removedRecords = [], sourceEditor = null) => {
+    if (shapeIds.length === 0) return true;
+    const pageId = curPageIdRef.current;
+    try {
+      if (!pageId) throw new Error('No active whiteboard page');
+      discardPendingAnnotations(shapeIds);
+      const result = await presentationDeleteAnnotations({
+        variables: { pageId, annotationsIds: shapeIds },
+      });
+      if (result.errors?.length || result.data?.presAnnotationDelete !== true) {
+        throw new Error('Server did not confirm annotation deletion');
+      }
+      return true;
+    } catch (error) {
+      notifyWhiteboardError(intl, 'delete', error);
+      // A failed optimistic deletion must be retryable, not silently disappear.
+      if (pageId === curPageIdRef.current && sourceEditor) {
+        try {
+          sourceEditor.store.mergeRemoteChanges(() => {
+            const missingShapes = removedRecords.filter(
+              (shape) => !sourceEditor.getShape(shape.id),
+            );
+            sourceEditor.store.put(missingShapes);
+          });
+        } catch (restoreError) {
+          logger.error({ logCode: 'whiteboard_delete_restore_failed' }, restoreError.message);
+        }
+      }
+      return false;
+    }
   };
 
   const zoomSlide = debounce((
@@ -216,14 +243,23 @@ const WhiteboardContainer = (props) => {
 
   const submitAnnotations = async (newAnnotations) => {
     if (!curPageIdRef.current) return false;
-    const isAnnotationSent = await presentationSubmitAnnotations({
-      variables: {
-        pageId: curPageIdRef.current,
-        annotations: newAnnotations,
-      },
-    });
-
-    return isAnnotationSent?.data?.presAnnotationSubmit;
+    try {
+      const result = await presentationSubmitAnnotations({
+        variables: { pageId: curPageIdRef.current, annotations: newAnnotations },
+      });
+      if (result.errors?.length || result.data?.presAnnotationSubmit !== true) {
+        throw new Error('Server did not confirm annotation submission');
+      }
+      saveErrorShownRef.current = false;
+      return true;
+    } catch (error) {
+      if (!saveErrorShownRef.current) {
+        saveErrorShownRef.current = true;
+        notifyWhiteboardError(intl, 'save', error);
+      }
+      // The sender queue already retries false results while disconnected.
+      return false;
+    }
   };
 
   const persistShapeWrapper = (shape, whiteboardId, amIModerator) => {
@@ -232,7 +268,8 @@ const WhiteboardContainer = (props) => {
 
   const publishCursorUpdate = useCallback((payload) => {
     const { whiteboardId, xPercent, yPercent } = payload;
-    if (!whiteboardId || xPercent == null || yPercent == null || !(hasWBAccess || isPresenter)) return;
+    if (!whiteboardId || xPercent == null || yPercent == null
+      || !(hasWBAccess || isPresenter)) return;
 
     presentationPublishCursor({
       variables: {
@@ -243,12 +280,10 @@ const WhiteboardContainer = (props) => {
     });
   }, [hasWBAccess, isPresenter]);
 
-  const throttledPublishCursorUpdate = useMemo(() => {
-    return throttle(
+  const throttledPublishCursorUpdate = useMemo(() => throttle(
     { interval: WHITEBOARD_CONFIG.cursorInterval },
     publishCursorUpdate,
-  );
-  }, [publishCursorUpdate]);
+  ), [publishCursorUpdate]);
 
   const isMultiUserActive = whiteboardWriters.filter((u) => !u.presenter)?.length > 0;
   const cursorArray = useMergedCursorData();
@@ -462,7 +497,9 @@ const WhiteboardContainer = (props) => {
   const sidebarNavigationWidth = layoutSelect(
     (i) => i?.output?.sidebarNavigation?.width,
   );
-  const { maxStickyNoteLength, maxNumberOfAnnotations, lockToolbarTools, pointerDiameter } = WHITEBOARD_CONFIG;
+  const {
+    maxStickyNoteLength, maxNumberOfAnnotations, lockToolbarTools, pointerDiameter,
+  } = WHITEBOARD_CONFIG;
   const fontFamily = WHITEBOARD_CONFIG.styles.text.family;
   const {
     colorStyle, dashStyle, fillStyle, fontStyle, sizeStyle,

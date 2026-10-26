@@ -21,6 +21,14 @@ const Heading = styled.h1`
   font-weight: bold;
 `;
 
+const BrandingLogo = styled.img`
+  display: block;
+  max-width: min(240px, 100%);
+  max-height: 96px;
+  object-fit: contain;
+  margin: 0 auto 24px;
+`;
+
 const Position = styled.div`
   align-items: center;
   text-align: center;
@@ -122,6 +130,7 @@ export default {
   Container,
   Content,
   Heading,
+  BrandingLogo,
   Position,
   MessageContainer,
   MessageLabel,

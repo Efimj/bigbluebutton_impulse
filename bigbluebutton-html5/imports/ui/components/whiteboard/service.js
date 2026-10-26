@@ -6,6 +6,7 @@ import { notify } from '/imports/ui/services/notification';
 import caseInsensitiveReducer from '/imports/utils/caseInsensitiveReducer';
 import { debounce } from '/imports/utils/debounce';
 import { isValidShapeType } from './utils';
+import logger from '/imports/startup/client/logger';
 
 const intlMessages = defineMessages({
   notifyNotAllowedChange: {
@@ -16,7 +17,68 @@ const intlMessages = defineMessages({
     id: 'app.whiteboard.annotations.numberExceeded',
     description: 'Label shown in toast when the user tries to add more shapes than the limit',
   },
+  clearFailed: {
+    id: 'app.whiteboard.annotations.clearFailed',
+    defaultMessage: 'Could not clear annotations. Please try again.',
+  },
+  deleteFailed: {
+    id: 'app.whiteboard.annotations.deleteFailed',
+    defaultMessage: 'Could not confirm annotation deletion. Check your connection and try again.',
+  },
+  saveFailed: {
+    id: 'app.whiteboard.annotations.saveFailed',
+    defaultMessage: 'Could not save annotations. Check your connection. We will retry automatically.',
+  },
+  lockedAnnotations: {
+    id: 'app.whiteboard.annotations.locked',
+    defaultMessage: 'Some annotations are locked. Unlock them and try clearing again.',
+  },
 });
+
+const notifyWhiteboardError = (intl, operation, error) => {
+  logger.error({
+    logCode: `whiteboard_${operation}_failed`,
+    extraInfo: { errorName: error?.name, errorMessage: error?.message },
+  }, `Whiteboard ${operation} failed`);
+
+  notify(intl.formatMessage(intlMessages[`${operation}Failed`]), 'error', 'whiteboard', {
+    toastId: `whiteboard-${operation}-error`,
+    autoClose: 8000,
+    closeButton: true,
+  });
+};
+
+const clearAnnotations = (editor, currentUser, intl) => {
+  try {
+    if (!editor) throw new Error('Whiteboard editor is not ready');
+    // Finish any active text edit/drawing before removing its shapes.
+    editor.complete();
+    const annotations = editor.getCurrentPageShapes().filter((shape) => !shape.id.startsWith('shape:BG-'));
+    const canClearAll = currentUser?.presenter || currentUser?.isModerator;
+    const shapesToClear = annotations.filter((shape) => canClearAll
+      || (currentUser?.userId && shape.meta?.createdBy === currentUser.userId));
+
+    if (annotations.length > 0
+      && (shapesToClear.length === 0 || editor.getInstanceState().isReadonly)) {
+      notify(intl.formatMessage(intlMessages.notifyNotAllowedChange), 'warning', 'whiteboard');
+      return false;
+    }
+
+    editor.deleteShapes(shapesToClear.map((shape) => shape.id));
+    const remaining = shapesToClear.filter((shape) => editor.getShape(shape.id));
+    if (remaining.length > 0) {
+      if (remaining.every((shape) => editor.isShapeOrAncestorLocked(shape))) {
+        notify(intl.formatMessage(intlMessages.lockedAnnotations), 'warning', 'whiteboard');
+        return false;
+      }
+      throw new Error('Whiteboard did not remove the requested annotations');
+    }
+    return true;
+  } catch (error) {
+    notifyWhiteboardError(intl, 'clear', error);
+    return false;
+  }
+};
 
 const annotationsQueue = [];
 // How many packets we need to have to use annotationsBufferTimeMax
@@ -76,6 +138,14 @@ const sendAnnotation = (annotation, submitAnnotations) => {
   }
   if (!annotationsSenderIsRunning) {
     setTimeout(() => proccessAnnotationsQueue(submitAnnotations), annotationsBufferTimeMin);
+  }
+};
+
+// A buffered upsert sent after a delete would recreate the erased annotation.
+const discardPendingAnnotations = (shapeIds) => {
+  const removedIds = new Set(shapeIds);
+  for (let i = annotationsQueue.length - 1; i >= 0; i -= 1) {
+    if (removedIds.has(annotationsQueue[i].id)) annotationsQueue.splice(i, 1);
   }
 };
 
@@ -473,6 +543,9 @@ const setupColorThemePaletteOverrides = () => {
 export {
   initDefaultPages,
   sendAnnotation,
+  discardPendingAnnotations,
+  clearAnnotations,
+  notifyWhiteboardError,
   persistShape,
   notifyNotAllowedChange,
   notifyShapeNumberExceeded,

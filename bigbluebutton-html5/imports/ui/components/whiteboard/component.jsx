@@ -1413,7 +1413,10 @@ const Whiteboard = React.memo((props) => {
         // Handle removed shapes immediately (not batched)
         const idsToRemove = Object.keys(removed);
         if (idsToRemove.length > 0) {
-          removeShapes(idsToRemove);
+          // Erasing can update a shape before removing it in the same gesture.
+          // Do not flush that older update when the next stroke becomes idle.
+          idsToRemove.forEach((id) => { delete shapeBatchRef.current[id]; });
+          removeShapes(idsToRemove, Object.values(removed), editor);
         }
       },
       { source: 'user', scope: 'document' },

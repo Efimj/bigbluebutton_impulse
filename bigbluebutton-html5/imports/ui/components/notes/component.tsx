@@ -42,6 +42,7 @@ import { NOTES_ID, NOTES_UNMOUNT_DELAY } from './service';
 import { GET_PAD_ID, GetPadIdQueryResponse } from './queries';
 import BlockNoteContainer from '../bn-shared-notes/component';
 import { SharedNotesImportContext } from '../bn-shared-notes/import-context';
+import { notifyActionError } from '/imports/ui/services/notification/action-errors';
 
 const intlMessages = defineMessages({
   title: {
@@ -220,10 +221,13 @@ const NotesContainerGraphql: React.FC<NotesContainerGraphqlProps> = (props) => {
   const sidebarContent = layoutSelectInput((i: Input) => i.sidebarContent);
   const { isResizing, isLocalChange } = cameraDock;
   const NOTES_CONFIG = window.meetingClientSettings.public.notes;
-  const { data: padIdData } = useQuery<GetPadIdQueryResponse>(
+  const { data: padIdData, error: padError } = useQuery<GetPadIdQueryResponse>(
     GET_PAD_ID,
     { variables: { externalId: NOTES_CONFIG.id } },
   );
+  useEffect(() => {
+    if (isVisible && padError) notifyActionError('notesLoad', padError);
+  }, [isVisible, padError]);
   const padId = padIdData?.sharedNotes?.[0]?.padId;
   const sharedNotesEditor = padIdData?.sharedNotes?.[0]?.sharedNotesEditor;
 
@@ -244,10 +248,14 @@ const NotesContainerGraphql: React.FC<NotesContainerGraphqlProps> = (props) => {
 
   const handlePinSharedNotes = useCallback((pinned: boolean) => {
     if (pinned) {
-      stopExternalVideoShare();
+      stopExternalVideoShare().catch((error) => notifyActionError('notesPin', error));
       if (isScreenBroadcasting) screenshareHasEnded();
     }
-    pinSharedNotes({ variables: { pinned } });
+    pinSharedNotes({ variables: { pinned } }).then((result) => {
+      if (result.errors?.length || result.data?.sharedNotesSetPinned !== true) {
+        throw new Error('Shared notes display change was not confirmed');
+      }
+    }).catch((error) => notifyActionError('notesPin', error));
     layoutContextDispatch({
       type: ACTIONS.SET_NOTES_IS_PINNED,
       value: pinned,

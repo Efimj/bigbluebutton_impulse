@@ -193,6 +193,7 @@ const PresenceManager: React.FC<PresenceManagerProps> = ({
           ? (
             <GuestWaitContainer
               meetingName={meetingName}
+              customLogoUrl={customLogoUrl}
               clientTitle={CLIENT_TITLE}
               guestLobbyMessage={guestLobbyMessage}
               guestStatus={guestStatus}

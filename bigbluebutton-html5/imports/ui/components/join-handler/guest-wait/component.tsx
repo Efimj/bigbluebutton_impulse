@@ -75,6 +75,7 @@ interface GuestWaitProps {
   logoutUrl: string;
   meetingName: string;
   clientTitle: string;
+  customLogoUrl?: string;
 }
 
 const GuestWait: React.FC<GuestWaitProps> = (props) => {
@@ -85,6 +86,7 @@ const GuestWait: React.FC<GuestWaitProps> = (props) => {
     positionInWaitingQueue,
     meetingName,
     clientTitle,
+    customLogoUrl = '',
   } = props;
 
   const intl = useIntl();
@@ -193,6 +195,7 @@ const GuestWait: React.FC<GuestWaitProps> = (props) => {
   return (
     <Styled.Container>
       <Styled.Content id="content">
+        {customLogoUrl && <Styled.BrandingLogo src={customLogoUrl} alt={clientTitle} />}
         <Styled.Heading id="heading">{intl.formatMessage(intlMessages.windowTitle)}</Styled.Heading>
         {showPositionInWaitingQueue && (
           <Styled.Position id="positionInWaitingQueue">

@@ -1338,6 +1338,10 @@
     "app.whiteboard.annotations.pollResult": "Результат голосования",
     "app.whiteboard.annotations.noResponses": "Нет ответов",
     "app.whiteboard.annotations.notAllowed": "Вам не разрешено делать это изменение",
+    "app.whiteboard.annotations.clearFailed": "Не удалось очистить аннотации. Попробуйте ещё раз.",
+    "app.whiteboard.annotations.deleteFailed": "Не удалось подтвердить удаление аннотаций. Проверьте соединение и повторите попытку.",
+    "app.whiteboard.annotations.saveFailed": "Не удалось сохранить аннотации. Проверьте соединение. Повторим отправку автоматически.",
+    "app.whiteboard.annotations.locked": "Некоторые аннотации заблокированы. Разблокируйте их и повторите очистку.",
     "app.whiteboard.annotations.numberExceeded": "Количество аннотаций превысило лимит ({limit})",
     "app.whiteboard.toolbar.tools": "Инструменты",
     "app.whiteboard.toolbar.tools.hand": "Панорамирование",
@@ -1931,5 +1935,11 @@
     "app.learningDashboard.help.activityScore.sumLabel": "Сумма всех показателей выше",
     "app.learningDashboard.help.activityScore.moderatorWarning": "Модераторы всегда получают 0 баллов и не участвуют в расчёте показателей.",
     "app.pads.frameTitle": "Общие заметки",
-    "app.pads.viewingModeTitle": "Режим просмотра общих заметок"
+    "app.pads.viewingModeTitle": "Режим просмотра общих заметок",
+    "app.actionError.fullscreen": "Не удалось переключить полноэкранный режим браузера. Попробуйте ещё раз.",
+    "app.actionError.screenshareView": "Не удалось открыть демонстрацию экрана. Проверьте соединение и при необходимости перезайдите в конференцию.",
+    "app.actionError.screenshareAudio": "Не удалось изменить устройство вывода звука демонстрации. Проверьте настройки аудио.",
+    "app.actionError.notesLoad": "Не удалось открыть общие заметки. Проверьте соединение и откройте заметки повторно.",
+    "app.actionError.notesPin": "Не удалось изменить отображение общих заметок. Попробуйте ещё раз.",
+    "app.actionError.chatEdit": "Не удалось изменить сообщение. Проверьте соединение и повторите попытку."
 }

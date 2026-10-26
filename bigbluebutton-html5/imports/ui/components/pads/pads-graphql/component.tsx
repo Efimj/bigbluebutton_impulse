@@ -12,6 +12,7 @@ import PadContent from './content/component';
 import useDeduplicatedSubscription from '/imports/ui/core/hooks/useDeduplicatedSubscription';
 import useMeeting from '/imports/ui/core/hooks/useMeeting';
 import useNotesLastRead from '/imports/ui/components/notes/hooks/useNotesLastRead';
+import { notifyActionError } from '/imports/ui/services/notification/action-errors';
 
 const intlMessages = defineMessages({
   hint: {
@@ -135,7 +136,11 @@ const PadContainerGraphql: React.FC<PadContainerGraphqlProps> = (props) => {
 
   useEffect(() => {
     if (hasPad && !hasSession && hasPermission) {
-      createSession({ variables: { externalId } });
+      createSession({ variables: { externalId } }).then((result) => {
+        if (result.errors?.length || result.data?.sharedNotesCreateSession !== true) {
+          throw new Error('Shared notes session creation was not confirmed');
+        }
+      }).catch((error) => notifyActionError('notesLoad', error));
     }
   }, [hasPad, hasSession, hasPermission]);
 

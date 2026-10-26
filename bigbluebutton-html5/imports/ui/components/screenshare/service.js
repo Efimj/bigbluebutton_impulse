@@ -5,6 +5,7 @@ import {
 } from '/imports/api/screenshare/client/bridge';
 import BridgeService from '/imports/api/screenshare/client/bridge/service';
 import logger from '/imports/startup/client/logger';
+import { notifyActionError } from '/imports/ui/services/notification/action-errors';
 import AudioService from '/imports/ui/components/audio/service';
 import MediaStreamUtils from '/imports/utils/media-stream-utils';
 import browserInfo from '/imports/utils/browserInfo';
@@ -282,7 +283,7 @@ export const attachLocalPreviewStream = (mediaElement) => {
   }
 };
 
-export const setOutputDeviceId = (outputDeviceId) => {
+export const setOutputDeviceId = async (outputDeviceId) => {
   const screenShareElement = document.getElementById(SCREENSHARE_MEDIA_ELEMENT_NAME);
   const sinkIdSupported = screenShareElement && typeof screenShareElement.setSinkId === 'function';
   const srcStream = screenShareElement?.srcObject;
@@ -293,7 +294,7 @@ export const setOutputDeviceId = (outputDeviceId) => {
     && srcStream
     && srcStream.getAudioTracks().length > 0) {
     try {
-      screenShareElement.setSinkId(outputDeviceId);
+      await screenShareElement.setSinkId(outputDeviceId);
       logger.debug({
         logCode: 'screenshare_output_device_change',
         extraInfo: {
@@ -309,6 +310,7 @@ export const setOutputDeviceId = (outputDeviceId) => {
           newDeviceId: outputDeviceId,
         },
       }, `Error changing screenshare output device - {${error.name}: ${error.message}}`);
+      notifyActionError('screenshareAudio', error);
     }
   }
 };
@@ -363,7 +365,7 @@ export const shareScreen = async (
   }
 };
 
-export const viewScreenshare = (streamId, hasAudio, options = {}) => {
+export const viewScreenshare = (streamId, hasAudio, options = {}) => (
   screenShareBridge.view(streamId, { hasAudio, outputDeviceId: options.outputDeviceId })
     .catch((error) => {
       logger.error({
@@ -373,8 +375,9 @@ export const viewScreenshare = (streamId, hasAudio, options = {}) => {
           errorMessage: error.message,
         },
       }, 'Screenshare viewer failure');
-    });
-};
+      notifyActionError('screenshareView', error);
+    })
+);
 
 export const screenshareHasStarted = (streamId, hasAudio, isPresenter, options = {}) => {
   // Presenter's screen preview is local, so skip
