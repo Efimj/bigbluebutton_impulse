@@ -28,12 +28,16 @@ const Parent = styled.div`
 `;
 
 const Modal = styled.div`
+  box-sizing: border-box;
   display: flex;
   padding: ${lgPaddingX};
   background-color: ${colorWhite};
   flex-direction: column;
   border-radius: ${borderRadius};
   max-width: 95vw;
+  max-height: 95vh;
+  overflow-y: auto;
+  color: ${colorText};
   width: 600px;
 `;
 

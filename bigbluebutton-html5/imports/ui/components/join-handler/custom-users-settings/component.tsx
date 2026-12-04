@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { setUserSettings } from '/imports/ui/core/local-states/useUserSettings';
 import { setUseCurrentLocale } from '/imports/ui/core/local-states/useCurrentLocale';
 import BBBWeb from '/imports/api/bbb-web-api';
-import Session from '/imports/ui/services/storage/in-memory';
+import { connectionErrorCode } from '/imports/ui/components/error-screen/guidance';
 import Auth from '/imports/ui/services/auth';
 import { ErrorScreen } from '/imports/ui/components/error-screen/component';
 import LoadingScreen from '/imports/ui/components/common/loading-screen/component';
@@ -34,15 +34,16 @@ const CustomUsersSettings: React.FC<CustomUsersSettingsProps> = ({
     const controller = new AbortController();
     timeoutRef.current = setTimeout(() => {
       controller.abort();
-      setError('Timeout fetching user custom settings');
+      setError('request_timeout');
       setLoading(false);
     }, CONNECTION_TIMEOUT);
 
     const sessionToken = Auth.sessionToken as string | null;
 
     if (!sessionToken) {
+      clearTimeout(timeoutRef.current);
       setLoading(false);
-      setError('Missing session token');
+      setError('session_missing');
       return undefined;
     }
 
@@ -57,7 +58,10 @@ const CustomUsersSettings: React.FC<CustomUsersSettingsProps> = ({
           },
           signal: controller.signal,
         })
-          .then((resp) => resp.json())
+          .then((resp) => {
+            if (!resp.ok) throw new Error('Settings request failed', { cause: String(resp.status) });
+            return resp.json();
+          })
           .then((data: Response) => {
             const filteredData = data.user_metadata.map((uc) => {
               const { parameter, value } = uc;
@@ -78,16 +82,17 @@ const CustomUsersSettings: React.FC<CustomUsersSettingsProps> = ({
             if (timeoutRef.current) {
               clearTimeout(timeoutRef.current);
             }
-          }).catch(() => {
-            setError('Error fetching user custom settings');
-            Session.setItem('errorMessageDescription', 'meeting_ended');
+          }).catch((error) => {
+            clearTimeout(timeoutRef.current);
+            setError(connectionErrorCode(error, 'user_settings_failed'));
           })
           .finally(() => {
             setLoading(false);
           });
       }).catch((error) => {
         setLoading(false);
-        setError('Error fetching GraphQL URL: '.concat(error?.message || ''));
+        clearTimeout(timeoutRef.current);
+        setError(connectionErrorCode(error, 'connection_settings_failed'));
       });
 
     return () => {

@@ -4,7 +4,7 @@ import { setMeetingSettings } from '/imports/ui/core/local-states/useMeetingSett
 import MeetingClientSettings from '/imports/ui/Types/meetingClientSettings';
 import { ErrorScreen } from '/imports/ui/components/error-screen/component';
 import LoadingScreen from '/imports/ui/components/common/loading-screen/component';
-import Session from '/imports/ui/services/storage/in-memory';
+import { connectionErrorCode } from '/imports/ui/components/error-screen/guidance';
 import Auth from '/imports/ui/services/auth';
 import BBBWeb from '/imports/api/bbb-web-api';
 import MeetingStaticDataStore from '/imports/ui/core/singletons/meetingStaticData';
@@ -44,7 +44,7 @@ const SettingsLoader: React.FC<SettingsLoaderProps> = (props) => {
     const controller = new AbortController();
     timeoutRef.current = setTimeout(() => {
       controller.abort();
-      setError('Timeout fetching client settings');
+      setError('request_timeout');
       setLoading(false);
     }, connectionTimeout);
 
@@ -54,8 +54,9 @@ const SettingsLoader: React.FC<SettingsLoaderProps> = (props) => {
     const sessionToken = Auth.sessionToken as string | null;
 
     if (!sessionToken) {
+      clearTimeout(timeoutRef.current);
       setLoading(false);
-      setError('Missing session token');
+      setError('session_missing');
       return;
     }
 
@@ -70,7 +71,10 @@ const SettingsLoader: React.FC<SettingsLoaderProps> = (props) => {
           },
           signal: controller.signal,
         })
-          .then((resp) => resp.json())
+          .then((resp) => {
+            if (!resp.ok) throw new Error('Settings request failed', { cause: String(resp.status) });
+            return resp.json();
+          })
           .then((data: Response) => {
             clearTimeout(timeoutRef.current);
             const {
@@ -83,14 +87,15 @@ const SettingsLoader: React.FC<SettingsLoaderProps> = (props) => {
             setMeetingSettings(settings);
             setLoading(false);
             setSettingsFetched(true);
-          }).catch(() => {
+          }).catch((error) => {
+            clearTimeout(timeoutRef.current);
             setLoading(false);
-            setError('Error fetching client settings');
-            Session.setItem('errorMessageDescription', 'meeting_ended');
+            setError(connectionErrorCode(error, 'client_settings_failed'));
           });
       }).catch((error) => {
         setLoading(false);
-        setError('Error fetching GraphQL URL: '.concat(error.message || ''));
+        clearTimeout(timeoutRef.current);
+        setError(connectionErrorCode(error, 'connection_settings_failed'));
       });
   }, []);
 

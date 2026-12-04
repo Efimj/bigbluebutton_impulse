@@ -24,6 +24,8 @@ import logger from '/imports/startup/client/logger';
 import apolloContextHolder from '/imports/ui/core/graphql/apolloContextHolder/apolloContextHolder';
 import useMeeting from '../../core/hooks/useMeeting';
 import useCurrentUser from '../../core/hooks/useCurrentUser';
+import ErrorGuidance from '../error-screen/guidance-component';
+import { getErrorGuidance } from '../error-screen/guidance';
 
 const intlMessage = defineMessages({
   410: {
@@ -187,8 +189,14 @@ const MeetingEnded: React.FC<MeetingEndedProps> = ({
     meetingId,
   }] = useAuthData();
   const endMessageCode = meetingEndedCode || joinErrorCode || '410';
+  const showErrorGuidance = endMessageCode === MeetingEndedTable.ENDED_DUE_TO_SERVICE_INTERRUPTION
+    || (!meetingEndedCode && Boolean(joinErrorCode)
+      && !['not_eject_reason', 'user_logged_out_reason', '410', '430'].includes(joinErrorCode));
+  const guidance = showErrorGuidance
+    ? getErrorGuidance(endMessageCode, intl.locale, navigator.onLine === false) : null;
 
   const generateEndMessage = useCallback((endMessageCode: string, endedBy: string) => {
+    if (guidance) return guidance.title;
     if (!isEmpty(endedBy)) {
       return intl.formatMessage(intlMessage.messageEndedByUser, { userName: endedBy });
     }
@@ -198,7 +206,7 @@ const MeetingEnded: React.FC<MeetingEndedProps> = ({
     }
     logger.error(`No meeting end message found for code: ${endMessageCode}`);
     return intl.formatMessage(intlMessage.messageEnded);
-  }, []);
+  }, [guidance, intl]);
 
   const confirmRedirect = (isBreakout: boolean, allowRedirect: boolean) => {
     if (isBreakout) window.close();
@@ -308,14 +316,14 @@ const MeetingEnded: React.FC<MeetingEndedProps> = ({
 
   useEffect(() => {
     const { timeoutBeforeRedirectOnMeetingEnd } = window.meetingClientSettings.public.app;
-    if (typeof timeoutBeforeRedirectOnMeetingEnd === 'number' && !skipMeetingEnded) {
+    if (typeof timeoutBeforeRedirectOnMeetingEnd === 'number' && !skipMeetingEnded && !showErrorGuidance) {
       setTimeout(() => {
         confirmRedirect(isBreakout, allowRedirect);
       }, timeoutBeforeRedirectOnMeetingEnd);
     }
   }, []);
 
-  if (skipMeetingEnded) {
+  if (skipMeetingEnded && !showErrorGuidance) {
     confirmRedirect(isBreakout, allowRedirect);
     return <></>; // even though well redirect, return empty component and prevent lint error
   }
@@ -327,6 +335,7 @@ const MeetingEnded: React.FC<MeetingEndedProps> = ({
           <Styled.Title>
             {generateEndMessage(endMessageCode, endedBy)}
           </Styled.Title>
+          {guidance && <ErrorGuidance guidance={guidance} hideTitle />}
           {allowRedirect ? logoutButton : null}
         </Styled.Content>
       </Styled.Modal>

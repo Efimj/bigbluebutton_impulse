@@ -14,6 +14,7 @@ import deviceInfo from '/imports/utils/deviceInfo';
 import BBBWeb from '/imports/api/bbb-web-api';
 import useMeetingSettings from '/imports/ui/core/local-states/useMeetingSettings';
 import Auth from '/imports/ui/services/auth';
+import { connectionErrorCode } from '../error-screen/guidance';
 
 interface ConnectionManagerProps {
   children: React.ReactNode;
@@ -119,7 +120,7 @@ const ConnectionManager: React.FC<ConnectionManagerProps> = ({ children }): Reac
       setGraphqlUrl(data.graphqlWebsocketUrl);
     }).catch((error) => {
       loadingContextInfo.setLoading(false);
-      throw new Error('Error fetching GraphQL URL: '.concat(error.message || ''));
+      setTerminalError(new Error('Connection settings request failed', { cause: connectionErrorCode(error, 'connection_settings_failed') }));
     });
     logger.info(
       {
@@ -261,7 +262,7 @@ const ConnectionManager: React.FC<ConnectionManagerProps> = ({ children }): Reac
             }
             if (error && typeof error === 'object' && 'code' in error && error.code === 4403) {
               loadingContextInfo.setLoading(false);
-              setTerminalError('Server refused the connection');
+              setTerminalError(new Error('Server refused the connection', { cause: '403' }));
               return false;
             }
             return apolloContextHolder.getShouldRetry();

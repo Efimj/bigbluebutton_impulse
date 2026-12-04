@@ -9,7 +9,10 @@ const Background = styled.div`
   position: fixed;
   display: flex;
   flex-flow: column;
-  justify-content: center;
+  justify-content: safe center;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 1rem;
   width: 100%;
   height: 100%;
   background-color: ${colorGrayDark};
