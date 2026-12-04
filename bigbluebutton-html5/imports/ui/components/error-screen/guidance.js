@@ -5,7 +5,7 @@ const reasons = {
   server: ['500', '502', '503', '504', 'internal_error', 'server_closed',
     'system_requested_eject_reason', 'ENDED_DUE_TO_SERVICE_INTERRUPTION'],
   access: ['403', '4403', 'acl-not-allowed', 'not_enough_permission_eject_reason'],
-  session: ['401', 'session_missing', 'validate_token_failed_eject_reason', 'user_not_found'],
+  session: ['401', 'session_missing', 'validate_token_failed_eject_reason', 'user_not_found', 'session_closed'],
   replaced: ['409', 'session_token_replaced', 'joined_another_window_reason',
     'duplicate_user_in_meeting_eject_reason'],
   network: ['408', 'request_timeout', 'connection_timeout', 'network_error',
@@ -142,4 +142,12 @@ export const getErrorGuidance = (code, locale = 'ru', offline = false) => {
   return {
     title, description, action, support: Boolean(entry.support), code: safeCode, category, lang,
   };
+};
+
+// A rejected retry can have a generic code; keep the original disconnect reason.
+export const sessionEndReason = ({ loggedOut, joinErrorCode, ejectReasonCode }) => {
+  if (loggedOut) return 'user_logged_out_reason';
+  if (ejectReasonCode && ejectReasonCode !== 'not_eject_reason') return ejectReasonCode;
+  if (joinErrorCode === 'user_requested_eject_reason') return 'session_closed';
+  return joinErrorCode || '';
 };

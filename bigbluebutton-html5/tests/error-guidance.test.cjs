@@ -82,3 +82,15 @@ test('Russian is available before localization initializes, with an English equi
   assert.match(getErrorGuidance('503', 'ru-RU').title, /Сбой/);
   assert.equal(getErrorGuidance('503', 'en-US').title, 'Video service error');
 });
+
+test('a rejected rejoin cannot replace the original duplicate-session reason', async () => {
+  const { sessionEndReason, getErrorGuidance } = await modulePromise;
+  const code = sessionEndReason({ loggedOut: false, joinErrorCode: 'user_requested_eject_reason', ejectReasonCode: 'duplicate_user_in_meeting_eject_reason' });
+  assert.equal(getErrorGuidance(code).category, 'replaced');
+  const unknownActor = sessionEndReason({ joinErrorCode: 'user_requested_eject_reason', ejectReasonCode: '' });
+  assert.equal(getErrorGuidance(unknownActor).category, 'session');
+  assert.doesNotMatch(getErrorGuidance(unknownActor).title, /удалил/);
+  assert.equal(sessionEndReason({ ejectReasonCode: 'user_requested_eject_reason' }), 'user_requested_eject_reason');
+  assert.equal(sessionEndReason({ loggedOut: true, ejectReasonCode: 'duplicate_user_in_meeting_eject_reason' }), 'user_logged_out_reason');
+  assert.equal(sessionEndReason({ joinErrorCode: '', ejectReasonCode: 'not_eject_reason' }), '');
+});

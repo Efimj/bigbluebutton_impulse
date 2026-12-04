@@ -19,6 +19,7 @@ import meetingStaticData from '/imports/ui/core/singletons/meetingStaticData';
 import useCurrentUser from '/imports/ui/core/hooks/useCurrentUser';
 import getFromUserSettings from '/imports/ui/services/users-settings';
 import Auth from '/imports/ui/services/auth';
+import { sessionEndReason } from '../../error-screen/guidance';
 
 const connectionTimeout = 60000;
 const MESSAGE_TIMEOUT = 3000;
@@ -141,7 +142,8 @@ const PresenceManager: React.FC<PresenceManagerProps> = ({
   }, [bannerColor, bannerText]);
 
   useEffect(() => {
-    if (authToken && !joined && isGuestAllowed) {
+    if (authToken && !joined && isGuestAllowed
+      && !meetingEnded && !loggedOut && !joinErrorCode && !ejectReasonCode) {
       dispatchUserJoin({
         variables: {
           authToken,
@@ -150,7 +152,7 @@ const PresenceManager: React.FC<PresenceManagerProps> = ({
         },
       });
     }
-  }, [joined, authToken, isGuestAllowed]);
+  }, [joined, authToken, isGuestAllowed, meetingEnded, loggedOut, joinErrorCode, ejectReasonCode]);
 
   useEffect(() => {
     if (joined) {
@@ -166,7 +168,7 @@ const PresenceManager: React.FC<PresenceManagerProps> = ({
   },
   [joinErrorCode, joinErrorMessage]);
 
-  const errorCode = loggedOut ? 'user_logged_out_reason' : joinErrorCode || ejectReasonCode;
+  const errorCode = sessionEndReason({ loggedOut, joinErrorCode, ejectReasonCode });
 
   const userCurrentlyInMeeting = allowToRender && !(meetingEnded || joinErrorCode || ejectReasonCode || loggedOut);
 
