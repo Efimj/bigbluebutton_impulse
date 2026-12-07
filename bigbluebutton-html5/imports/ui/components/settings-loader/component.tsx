@@ -9,8 +9,10 @@ import Auth from '/imports/ui/services/auth';
 import BBBWeb from '/imports/api/bbb-web-api';
 import MeetingStaticDataStore from '/imports/ui/core/singletons/meetingStaticData';
 import { MeetingStaticData } from '/imports/ui/Types/meetingStaticData';
+import { fetchWithJoinRetry } from '/imports/ui/components/join-handler/custom-users-settings/retry';
 
-const connectionTimeout = 60000;
+// Covers the retry window (75 s) while the BBB core registers a fresh join.
+const connectionTimeout = 90000;
 
 type Meeting = MeetingStaticData & {
   clientSettings: {
@@ -63,14 +65,14 @@ const SettingsLoader: React.FC<SettingsLoaderProps> = (props) => {
     BBBWeb.index(controller.signal)
       .then(({ data }) => {
         const url = new URL(`${data.graphqlApiUrl}/meetingStaticData`);
-        fetch(url, {
+        fetchWithJoinRetry(() => fetch(url, {
           method: 'get',
           credentials: 'include',
           headers: {
             'x-session-token': sessionToken ?? '',
           },
           signal: controller.signal,
-        })
+        }), { signal: controller.signal })
           .then((resp) => {
             if (!resp.ok) throw new Error('Settings request failed', { cause: String(resp.status) });
             return resp.json();

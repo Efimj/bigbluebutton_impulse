@@ -6,8 +6,10 @@ import { connectionErrorCode } from '/imports/ui/components/error-screen/guidanc
 import Auth from '/imports/ui/services/auth';
 import { ErrorScreen } from '/imports/ui/components/error-screen/component';
 import LoadingScreen from '/imports/ui/components/common/loading-screen/component';
+import { fetchWithJoinRetry } from './retry';
 
-const CONNECTION_TIMEOUT = 60000;
+// Covers the userMetadata retry window (75 s) while the BBB core registers a fresh join.
+const CONNECTION_TIMEOUT = 90000;
 
 interface CustomUsersSettingsProps {
   children: React.ReactNode;
@@ -50,14 +52,14 @@ const CustomUsersSettings: React.FC<CustomUsersSettingsProps> = ({
     BBBWeb.index(controller.signal)
       .then(({ data }) => {
         const url = new URL(`${data.graphqlApiUrl}/userMetadata`);
-        fetch(url, {
+        fetchWithJoinRetry(() => fetch(url, {
           method: 'get',
           credentials: 'include',
           headers: {
             'x-session-token': sessionToken ?? '',
           },
           signal: controller.signal,
-        })
+        }), { signal: controller.signal })
           .then((resp) => {
             if (!resp.ok) throw new Error('Settings request failed', { cause: String(resp.status) });
             return resp.json();
